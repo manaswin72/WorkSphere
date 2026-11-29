@@ -2,34 +2,40 @@
 
 import { useEffect, useState } from "react";
 import AppShell from "../../components/AppShell";
-import { useAuth } from "../../lib/auth";
+import { roleLayouts, useAuth } from "../../lib/auth";
+import { apiRequest } from "../../lib/api";
 
 type Organization = { id: string; name: string; slug: string } | null;
 
 export default function DashboardPage() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [organization, setOrganization] = useState<Organization>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!token) return;
-    fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}/api/v1/organizations/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Unable to load organization");
-        return response.json();
+    apiRequest<Organization>("/organizations/me", token)
+      .then((result) => {
+        setOrganization(result);
+        if (!result) setError("No organization is linked to this account.");
       })
-      .then(setOrganization)
-      .catch((caught) => setError(caught instanceof Error ? caught.message : "Unable to load organization"));
+      .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Unable to load organization"));
   }, [token]);
 
+  const profile = user ? roleLayouts[user.role] : null;
   return <AppShell title="Overview" eyebrow="Workspace">
+    <section className="platformSummary" aria-labelledby="workspace-summary">
+      <div>
+        <p className="summaryLabel">{profile?.label || "Workspace"}</p>
+        <h2 id="workspace-summary">{organization?.name || "Your workspace"}</h2>
+      </div>
+      <p>{profile?.summary}</p>
+    </section>
     {error && <p className="formError" role="alert">{error}</p>}
-    <section className="summaryCard">
-      <p className="summaryLabel">Current organization</p>
-      <h2>{organization?.name || "Loading organization..."}</h2>
-      <p>Tenant-scoped project and workflow workspace</p>
+    <section className="moduleGrid" aria-label="Workspace modules">
+      <article className="moduleCard"><h2>Projects</h2><p>Browse organization projects and create delivery plans.</p></article>
+      <article className="moduleCard"><h2>Tasks</h2><p>Track task status and keep work visible to the team.</p></article>
+      <article className="moduleCard"><h2>Activity</h2><p>Review tenant-scoped changes recorded by the API.</p></article>
     </section>
   </AppShell>;
 }

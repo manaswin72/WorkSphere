@@ -1,5 +1,10 @@
 # Assessment evidence guide
 
+Assessment-specific setup and design details:
+
+- [Assessment 01 - Frontend architecture](01-frontend.md)
+- [Assessment 02 - Express core API](02-express-api.md)
+
 Before submission, capture the following evidence for each assessment:
 
 1. Run the automated test command and save the terminal/CI output.

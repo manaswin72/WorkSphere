@@ -1,9 +1,13 @@
 import type { Request, Response, NextFunction } from "express";
 import { randomUUID } from "node:crypto";
 
+export type RequestWithId = Request & { requestId?: string };
+
 export function requestContext(req: Request, res: Response, next: NextFunction) {
-  const requestId = String(req.headers["x-request-id"] || randomUUID());
+  const suppliedId = req.headers["x-request-id"];
+  const candidate = typeof suppliedId === "string" ? suppliedId : "";
+  const requestId = /^[a-zA-Z0-9._-]{1,100}$/.test(candidate) ? candidate : randomUUID();
   res.setHeader("x-request-id", requestId);
-  (req as Request & { requestId: string }).requestId = requestId;
+  (req as RequestWithId).requestId = requestId;
   next();
 }

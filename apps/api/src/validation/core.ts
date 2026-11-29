@@ -6,7 +6,7 @@ export const paginationSchema = z.object({
 });
 
 export const invitationSchema = z.object({
-  email: z.email(),
+  email: z.string().trim().email().transform((email) => email.toLowerCase()),
   role: z.enum(["OWNER", "PROJECT_MANAGER", "MEMBER", "AUDITOR"]),
 });
 
@@ -25,16 +25,31 @@ export const milestoneSchema = z.object({
 export const taskSchema = z.object({
   title: z.string().trim().min(1).max(200),
   status: z.enum(["TODO", "IN_PROGRESS", "DONE", "BLOCKED"]).default("TODO"),
-  assigneeId: z.uuid().optional(),
+  assigneeId: z.guid().optional(),
   dueAt: z.iso.datetime().optional(),
 });
 
 export const taskUpdateSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   status: z.enum(["TODO", "IN_PROGRESS", "DONE", "BLOCKED"]).optional(),
-  assigneeId: z.uuid().nullable().optional(),
+  assigneeId: z.guid().nullable().optional(),
   dueAt: z.iso.datetime().nullable().optional(),
   version: z.number().int().positive(),
-});
+}).refine((value) => Object.entries(value).some(([key, field]) => key !== "version" && field !== undefined));
 
 export const commentSchema = z.object({ body: z.string().trim().min(1).max(5000) });
+
+export const idSchema = z.guid();
+
+export const projectUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  status: z.enum(["PLANNING", "ACTIVE", "COMPLETED", "ARCHIVED"]).optional(),
+}).refine((value) => Object.keys(value).length > 0);
+
+export const teamMemberSchema = z.object({ userId: z.guid() });
+
+export const milestoneUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  dueAt: z.iso.datetime().nullable().optional(),
+  completed: z.boolean().optional(),
+}).refine((value) => Object.keys(value).length > 0);

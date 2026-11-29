@@ -15,21 +15,28 @@ WorkSphere is a multi-tenant project management and workflow platform for this 1
 ```bash
 cp .env.example .env
 npm install
+createdb worksphere
+psql "$DATABASE_URL" -f infra/migrations/001_initial.sql
+psql "$DATABASE_URL" -f infra/migrations/002_core_api.sql
+psql "$DATABASE_URL" -f infra/migrations/003_assessment_workflows.sql
+psql "$DATABASE_URL" -f infra/seed.sql
+```
+
+Start the API and frontend in separate terminals:
+
+```bash
 npm run dev --workspace=apps/api
 npm run dev --workspace=apps/web
+```
+
+Optionally start analytics in another terminal:
+
+```bash
 cd apps/analytics
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
-```
-
-Create PostgreSQL database and run the migration:
-
-```bash
-createdb worksphere
-psql "$DATABASE_URL" -f infra/migrations/001_initial.sql
-psql "$DATABASE_URL" -f infra/seed.sql
 ```
 
 Open http://localhost:3000, API http://localhost:4000, and analytics docs http://localhost:8000/docs.
@@ -42,17 +49,17 @@ docker compose down
 docker compose down -v # destructive: removes local database/Redis volumes
 ```
 
-The migration runs automatically in a new PostgreSQL container.
+Migrations and demo data run automatically on the first PostgreSQL container initialization. Existing named volumes are not re-seeded or migrated automatically.
 
 ## Tests
 
 ```bash
-npm install
-npm test --workspace=apps/api
-npm run build --workspace=apps/api
-npm run build --workspace=apps/web
+npm test
+npm run build
 PYTHONPATH=apps/analytics pytest apps/analytics/tests
 ```
+
+The current assessment tests report 11 passing API tests and 5 passing frontend tests. The GitHub Actions workflow runs the workspace build and tests on pull requests and pushes to `main`.
 
 ## Assessment mapping
 
@@ -69,8 +76,8 @@ PYTHONPATH=apps/analytics pytest apps/analytics/tests
 | 09 Docker | Multi-stage Dockerfiles, Compose, health, volumes and internal network |
 | 10 Git | CI-ready branches/PR workflow; commit meaningful increments |
 | 11 CI/CD | GitHub Actions build/test workflow with manual deployment placeholders |
-| 12 Testing | API and Python success/failure tests; Playwright and database suites to extend |
-| 13 API docs | FastAPI Swagger automatic; Express OpenAPI to extend from routes |
+| 12 Testing | API and frontend unit tests plus Python tests; database-backed suites to extend |
+| 13 API docs | FastAPI Swagger automatic; Express core API OpenAPI contract in `docs/openapi.yaml` |
 | 14 Deployment | Deployment/runbook and health endpoints; live hosting depends on credentials |
 | 15 Incidents | Capstone challenge and incident response drill checklist |
 
@@ -88,17 +95,27 @@ Task updates use `SELECT ... FOR UPDATE` plus an integer `version`. A stale requ
 
 ## Known limitations
 
-This submission is a working engineering baseline. Email/object storage/payment providers are not real integrations; they require approved sandbox credentials. SSE, BullMQ workers, refresh-token storage, invitations, comments, and complete audit UI are implemented as the next incremental assessment work rather than falsely represented as production integrations.
+This submission is an assessment implementation, not a production deployment. Email/object storage/payment providers and BullMQ workers are not connected to external services. Access tokens are stored in browser localStorage and refresh-token rotation/revocation is not implemented. Invitation acceptance is limited to authenticated users who already have a matching account.
 
 ## Assessment 01 frontend setup
 
 The Next.js App Router frontend provides a signed-in application shell and role-aware navigation. Protected routes require a valid API-issued access token and server authorization remains authoritative.
 
-1. Start PostgreSQL and apply `infra/migrations/001_initial.sql`.
+1. Start PostgreSQL and apply `infra/migrations/001_initial.sql`, `002_core_api.sql`, and `003_assessment_workflows.sql` in order.
 2. Start the API and analytics services.
 3. Start the frontend with `npm run dev --workspace=apps/web`.
 4. Open `http://localhost:3000/login`.
-5. Use `owner@worksphere.test` / `Password123!` for the seeded owner account.
+5. Use one of the local demo accounts below. All demo accounts use `Password123!`.
+
+| Role | Email |
+|---|---|
+| Platform administrator | `admin@worksphere.test` |
+| Organization owner | `owner@worksphere.test` |
+| Project manager | `manager@worksphere.test` |
+| Member | `member@worksphere.test` |
+| Auditor | `auditor@worksphere.test` |
+
+These are local demonstration credentials only; never use them outside a development database.
 
 Protected routes:
 
@@ -106,9 +123,10 @@ Protected routes:
 - `/projects` - tenant projects and project creation
 - `/tasks` - task view for owners, project managers, and members
 - `/analytics` - delivery analytics link for owners, managers, and auditors
-- `/audit` - audit area for platform administrators and auditors
+- `/teams` and `/invitations` - owner/project-manager organization administration
+- `/audit` - tenant activity for owners, project managers, and auditors
 
-Run frontend tests with `npm test --workspace=apps/web` and build with `npm run build --workspace=apps/web`.
+Run frontend tests with `npm test --workspace=apps/web` and build with `npm run build --workspace=apps/web`. `npm test` at the repository root runs both the API and frontend suites.
 
 ## Assessment 02 core API
 
@@ -119,19 +137,28 @@ Apply migrations before startup:
 ```bash
 psql "$DATABASE_URL" -f infra/migrations/001_initial.sql
 psql "$DATABASE_URL" -f infra/migrations/002_core_api.sql
+psql "$DATABASE_URL" -f infra/migrations/003_assessment_workflows.sql
 psql "$DATABASE_URL" -f infra/seed.sql
 ```
 
 Main resources:
 
-- `GET/POST /api/v1/organizations/me`
-- `GET/POST /api/v1/projects`
-- `GET/POST /api/v1/teams`
-- `GET/POST /api/v1/invitations`
-- `GET/POST /api/v1/projects/:projectId/milestones`
-- `GET/POST /api/v1/projects/:projectId/tasks`
-- `PATCH /api/v1/projects/:projectId/tasks/:taskId`
+- `GET /api/v1/organizations/me`
+- `GET/POST /api/v1/projects`, `GET/PATCH /api/v1/projects/:projectId`
+- `GET /api/v1/members` for organization member selection
+- `GET/POST /api/v1/teams`, `GET/POST /api/v1/teams/:teamId/members`, `DELETE /api/v1/teams/:teamId/members/:userId`
+- `GET/POST /api/v1/invitations`, `POST /api/v1/invitations/:invitationId/accept`, `POST /api/v1/invitations/:invitationId/revoke`
+- `GET/POST /api/v1/projects/:projectId/milestones`, `PATCH /api/v1/projects/:projectId/milestones/:milestoneId`
+- `GET/POST /api/v1/projects/:projectId/tasks`, `PATCH /api/v1/projects/:projectId/tasks/:taskId`
 - `GET/POST /api/v1/tasks/:taskId/comments`
 - `GET /api/v1/activity`
 
 All tenant resources require a bearer token and filter against the organization in the verified JWT. Mutating resources enforce role middleware before database access. Requests use Zod validation and consistent request IDs/error envelopes. Run `npm test --workspace=apps/api` and `npm run build --workspace=apps/api`.
+
+Invitation acceptance is available to an authenticated existing user whose account email matches the pending invitation. Email delivery and first-time account registration are outside this assessment implementation. Task updates use optimistic versions; member-role requests can only update the status of their own assigned tasks.
+
+Assessment-specific design notes and demonstration steps:
+
+- [Assessment 01 - Frontend architecture](docs/assessments/01-frontend.md)
+- [Assessment 02 - Express core API](docs/assessments/02-express-api.md)
+- [OpenAPI contract](docs/openapi.yaml)

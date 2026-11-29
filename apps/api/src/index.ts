@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { pool } from "./config/database.js";
 import { requestContext } from "./middleware/request.js";
+import type { RequestWithId } from "./middleware/request.js";
 import { authenticate, type AuthRequest } from "./middleware/auth.js";
 import { createCoreRouter } from "./routes/coreRoutes.js";
 
@@ -22,21 +23,24 @@ app.get("/ready", async (_req, res) => {
   }
 });
 
-const loginSchema = z.object({ email: z.email(), password: z.string().min(8) });
-app.post("/api/v1/auth/login", async (req, res) => {
+const loginSchema = z.object({
+  email: z.string().trim().email().transform((email) => email.toLowerCase()),
+  password: z.string().min(8),
+});
+app.post("/api/v1/auth/login", async (req: RequestWithId, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ error: { code: "VALIDATION_ERROR", fields: parsed.error.flatten().fieldErrors, requestId: req.headers["x-request-id"] } });
+    return res.status(400).json({ error: { code: "VALIDATION_ERROR", fields: parsed.error.flatten().fieldErrors, requestId: req.requestId } });
   }
   try {
     const result = await pool.query(
       `SELECT u.id,u.password_hash,m.organization_id,m.role FROM users u
        JOIN memberships m ON m.user_id=u.id WHERE u.email=$1 LIMIT 1`,
-      [parsed.data.email.toLowerCase()],
+      [parsed.data.email],
     );
     const user = result.rows[0];
     if (!user || !(await bcrypt.compare(parsed.data.password, user.password_hash))) {
-      return res.status(401).json({ error: { code: "INVALID_CREDENTIALS", message: "Email or password is incorrect", requestId: req.headers["x-request-id"] } });
+      return res.status(401).json({ error: { code: "INVALID_CREDENTIALS", message: "Email or password is incorrect", requestId: req.requestId } });
     }
     const access = jwt.sign(
       { sub: user.id, organizationId: user.organization_id, role: user.role },
@@ -45,7 +49,7 @@ app.post("/api/v1/auth/login", async (req, res) => {
     );
     res.json({ accessToken: access, expiresIn: 900 });
   } catch {
-    res.status(503).json({ error: { code: "SERVICE_UNAVAILABLE", message: "Authentication temporarily unavailable", requestId: req.headers["x-request-id"] } });
+    res.status(503).json({ error: { code: "SERVICE_UNAVAILABLE", message: "Authentication temporarily unavailable", requestId: req.requestId } });
   }
 });
 
@@ -61,9 +65,9 @@ app.get("/api/v1/events/stream", authenticate, (req: AuthRequest, res) => {
 
 app.use("/api/v1", createCoreRouter());
 
-app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+app.use((err: unknown, req: RequestWithId, res: express.Response, _next: express.NextFunction) => {
   console.error(err);
-  res.status(500).json({ error: { code: "INTERNAL_ERROR", message: "An unexpected error occurred" } });
+  res.status(500).json({ error: { code: "INTERNAL_ERROR", message: "An unexpected error occurred", requestId: req.requestId } });
 });
 
 if (process.env.NODE_ENV !== "test") {
