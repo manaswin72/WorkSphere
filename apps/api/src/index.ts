@@ -11,7 +11,24 @@ import { authenticate, type AuthRequest } from "./middleware/auth.js";
 import { createCoreRouter } from "./routes/coreRoutes.js";
 
 export const app = express();
-app.use(helmet(), cors({ origin: process.env.CORS_ORIGIN || "http://localhost:3000" }), express.json({ limit: "1mb" }), requestContext);
+const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:3000,http://localhost:3001")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+app.use(
+  helmet(),
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error("Origin not allowed"));
+    },
+  }),
+  express.json({ limit: "1mb" }),
+  requestContext,
+);
 
 app.get("/health", (_req, res) => res.json({ status: "ok", service: "worksphere-api" }));
 app.get("/ready", async (_req, res) => {
