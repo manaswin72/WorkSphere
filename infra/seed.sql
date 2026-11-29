@@ -1,0 +1,19 @@
+INSERT INTO organizations (id,name,slug) VALUES
+  ('22222222-2222-2222-2222-222222222222','Orion Labs','orion-labs')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO users (id,email,password_hash,name) VALUES
+  ('11111111-1111-1111-1111-111111111111','owner@worksphere.test','$2b$12$FpQUhV3nB/YaYCWYTQF/X.Q8.9qTB03TLTw/ilSTjiBghi4p/KeKG','Demo Owner')
+ON CONFLICT (id) DO UPDATE SET password_hash=EXCLUDED.password_hash;
+
+INSERT INTO memberships (organization_id,user_id,role) VALUES
+  ('22222222-2222-2222-2222-222222222222','11111111-1111-1111-1111-111111111111','OWNER')
+ON CONFLICT (organization_id,user_id) DO NOTHING;
+
+INSERT INTO projects (id,organization_id,name,status,created_by) VALUES
+  ('33333333-3333-3333-3333-333333333333','22222222-2222-2222-2222-222222222222','WorkSphere Launch','ACTIVE','11111111-1111-1111-1111-111111111111')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO tasks (id,organization_id,project_id,title,status,assignee_id,version) VALUES
+  ('44444444-4444-4444-4444-444444444444','22222222-2222-2222-2222-222222222222','33333333-3333-3333-3333-333333333333','Implement authentication','IN_PROGRESS','11111111-1111-1111-1111-111111111111',1)
+ON CONFLICT (id) DO NOTHING;

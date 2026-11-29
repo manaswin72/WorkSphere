@@ -1,0 +1,10 @@
+node_modules/
+.next/
+dist/
+.env
+.venv/
+__pycache__/
+*.pyc
+coverage/
+test-results/
+playwright-report/

@@ -1,0 +1,126 @@
+openapi: 3.1.0
+info:
+  title: WorkSphere Core API
+  version: 1.0.0
+servers:
+  - url: http://localhost:4000
+paths:
+  /health:
+    get:
+      responses:
+        "200": {description: Healthy}
+  /ready:
+    get:
+      responses:
+        "200": {description: Ready}
+        "503": {description: Database unavailable}
+  /api/v1/auth/login:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string, minLength: 8}
+      responses:
+        "200": {description: Access token}
+        "400": {description: Validation error}
+        "401": {description: Invalid credentials}
+  /api/v1/projects:
+    get:
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: page, in: query, schema: {type: integer, minimum: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+      responses:
+        "200": {description: Paginated projects}
+        "401": {description: Authentication required}
+    post:
+      security: [{bearerAuth: []}]
+      responses:
+        "201": {description: Project created}
+        "400": {description: Validation error}
+        "403": {description: Insufficient role}
+  /api/v1/teams:
+    get:
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Tenant teams}
+    post:
+      security: [{bearerAuth: []}]
+      responses:
+        "201": {description: Team created}
+        "403": {description: Insufficient role}
+  /api/v1/invitations:
+    get:
+      security: [{bearerAuth: []}]
+      responses:
+        "200": {description: Tenant invitations}
+    post:
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, role]
+              properties:
+                email: {type: string, format: email}
+                role: {type: string, enum: [OWNER, PROJECT_MANAGER, MEMBER, AUDITOR]}
+      responses:
+        "201": {description: Invitation created}
+        "400": {description: Validation error}
+        "403": {description: Insufficient role}
+  /api/v1/projects/{projectId}/milestones:
+    get:
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Project milestones}
+    post:
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "201": {description: Milestone created}
+        "403": {description: Insufficient role}
+  /api/v1/projects/{projectId}/tasks:
+    get:
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Project tasks}
+  /api/v1/tasks/{taskId}/comments:
+    get:
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: taskId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Task comments}
+    post:
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: taskId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "201": {description: Comment created}
+  /api/v1/activity:
+    get:
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: page, in: query, schema: {type: integer, minimum: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+      responses:
+        "200": {description: Tenant activity history}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
