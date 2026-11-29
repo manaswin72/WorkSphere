@@ -10,12 +10,14 @@ type AuthContextValue = {
   isReady: boolean;
   token: string | null;
   user: AuthUser | null;
-  login: (token: string) => void;
-  logout: () => void;
+  login: (token: string, refreshToken?: string) => void;
+  logout: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 const STORAGE_KEY = "worksphere.accessToken";
+const REFRESH_KEY = "worksphere.refreshToken";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -35,16 +37,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsReady(true);
   }, []);
 
-  const login = (newToken: string) => {
+  useEffect(() => {
+    if (!token) return;
+    const refresh = async () => {
+      const refreshToken = localStorage.getItem(REFRESH_KEY);
+      if (!refreshToken) return;
+      try {
+        const response = await fetch(`${API_URL}/api/v1/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken }),
+        });
+        if (!response.ok) throw new Error("refresh failed");
+        const data = await response.json() as { accessToken: string; refreshToken: string };
+        localStorage.setItem(STORAGE_KEY, data.accessToken);
+        localStorage.setItem(REFRESH_KEY, data.refreshToken);
+        setToken(data.accessToken);
+        setUser(decodeUser(data.accessToken));
+      } catch {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(REFRESH_KEY);
+        setToken(null);
+        setUser(null);
+      }
+    };
+    const timeout = window.setTimeout(refresh, 12 * 60 * 1000);
+    return () => window.clearTimeout(timeout);
+  }, [token]);
+
+  const login = (newToken: string, refreshToken?: string) => {
     const decoded = decodeUser(newToken);
     if (!decoded) throw new Error("The sign-in response contained an invalid access token");
     localStorage.setItem(STORAGE_KEY, newToken);
+    if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken);
     setToken(newToken);
     setUser(decoded);
   };
 
-  const logout = () => {
+  const logout = async () => {
+    const refreshToken = localStorage.getItem(REFRESH_KEY);
+    if (refreshToken) {
+      try {
+        await fetch(`${API_URL}/api/v1/auth/logout`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken }),
+        });
+      } catch {
+        // Local sign-out remains safe when the API is unavailable.
+      }
+    }
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(REFRESH_KEY);
     setToken(null);
     setUser(null);
   };

@@ -2,9 +2,10 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from datetime import datetime, timezone
 from typing import Optional
+import os
 
 app = FastAPI(title="WorkSphere Analytics", version="1")
-SERVICE_TOKEN = "development-service-token"
+SERVICE_TOKEN = os.getenv("ANALYTICS_SERVICE_TOKEN", "development-service-token")
 
 class Task(BaseModel):
     id: str

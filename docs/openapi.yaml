@@ -19,6 +19,11 @@ paths:
       responses:
         "200": {description: API and database are ready}
         "503": {description: Database unavailable}
+  /metrics:
+    get:
+      security: []
+      responses:
+        "200": {description: Prometheus-compatible metrics}
   /api/v1/auth/login:
     post:
       security: []
@@ -37,6 +42,78 @@ paths:
         "400": {description: Invalid request}
         "401": {description: Invalid credentials}
         "503": {description: Authentication service unavailable}
+  /api/v1/auth/refresh:
+    post:
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: {type: string, minLength: 32}
+      responses:
+        "200": {description: Rotated access and refresh tokens}
+        "400": {description: Invalid request}
+        "401": {description: Invalid or expired refresh token}
+  /api/v1/auth/logout:
+    post:
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: {type: string, minLength: 32}
+      responses:
+        "204": {description: Refresh token revoked}
+  /api/v1/analytics/summary:
+    get:
+      description: Tenant-scoped project analytics from the FastAPI service.
+      responses:
+        "200": {description: Analytics summary}
+        "401": {description: Authentication required}
+        "503": {description: Analytics service unavailable}
+  /api/v1/integrations/email/sandbox:
+    post:
+      description: Queues a sandbox email delivery through BullMQ.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recipientEmail, subject]
+              properties:
+                recipientEmail: {type: string, format: email}
+                subject: {type: string, minLength: 1, maxLength: 200}
+      responses:
+        "202": {description: Delivery queued}
+        "403": {description: Insufficient role}
+  /api/v1/integrations/webhook/sandbox:
+    post:
+      security: []
+      parameters:
+        - {name: X-Webhook-Signature, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eventId]
+              properties:
+                eventId: {type: string, minLength: 1, maxLength: 255}
+                payload: {type: object, additionalProperties: true}
+      responses:
+        "202": {description: New webhook event accepted}
+        "200": {description: Duplicate webhook event ignored}
+        "401": {description: Invalid webhook signature}
   /api/v1/organizations/me:
     get:
       summary: Read the authenticated user's organization

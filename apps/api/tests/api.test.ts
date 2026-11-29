@@ -1,6 +1,7 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import request from "supertest";
 import jwt from "jsonwebtoken";
+import { createHmac } from "node:crypto";
 import { app } from "../src/index.js";
 import { pool } from "../src/config/database.js";
 
@@ -33,6 +34,35 @@ describe("WorkSphere API", () => {
 
   it("exposes readiness and health endpoints", async () => {
     expect((await request(app).get("/health")).status).toBe(200);
+  });
+
+  it("exposes Prometheus metrics", async () => {
+    const response = await request(app).get("/metrics");
+    expect(response.status).toBe(200);
+    expect(response.text).toContain("worksphere_http_requests_total");
+  });
+
+  it("accepts a valid signed sandbox webhook and rejects replayed events", async () => {
+    const secret = "test-webhook-secret";
+    process.env.INTEGRATION_WEBHOOK_SECRET = secret;
+    const body = { eventId: "sandbox-event-1", payload: { source: "test" } };
+    const signature = createHmac("sha256", secret).update(JSON.stringify(body)).digest("hex");
+    vi.spyOn(pool, "query")
+      .mockResolvedValueOnce({ rows: [{ id: "11111111-1111-4111-8111-111111111111" }] } as never)
+      .mockResolvedValueOnce({ rows: [] } as never);
+
+    const first = await request(app)
+      .post("/api/v1/integrations/webhook/sandbox")
+      .set("X-Webhook-Signature", signature)
+      .send(body);
+    const replay = await request(app)
+      .post("/api/v1/integrations/webhook/sandbox")
+      .set("X-Webhook-Signature", signature)
+      .send(body);
+
+    expect(first.status).toBe(202);
+    expect(replay.status).toBe(200);
+    expect(replay.body.status).toBe("duplicate");
   });
 
   it("rejects invalid invitation input", async () => {

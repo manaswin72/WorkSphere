@@ -19,6 +19,8 @@ createdb worksphere
 psql "$DATABASE_URL" -f infra/migrations/001_initial.sql
 psql "$DATABASE_URL" -f infra/migrations/002_core_api.sql
 psql "$DATABASE_URL" -f infra/migrations/003_assessment_workflows.sql
+psql "$DATABASE_URL" -f infra/migrations/004_auth_and_integrations.sql
+psql "$DATABASE_URL" -f infra/migrations/005_jobs_integrations.sql
 psql "$DATABASE_URL" -f infra/seed.sql
 ```
 
@@ -95,13 +97,13 @@ Task updates use `SELECT ... FOR UPDATE` plus an integer `version`. A stale requ
 
 ## Known limitations
 
-This submission is an assessment implementation, not a production deployment. Email/object storage/payment providers and BullMQ workers are not connected to external services. Access tokens are stored in browser localStorage and refresh-token rotation/revocation is not implemented. Invitation acceptance is limited to authenticated users who already have a matching account.
+This submission is an assessment implementation, not a production deployment. Email/object storage/payment providers and BullMQ workers are not connected to external services. Access and refresh tokens use local browser/database storage for this learning environment; production HTTPS deployment should use appropriately secured HttpOnly cookie or hardened secret storage. Invitation acceptance is limited to authenticated users who already have a matching account.
 
 ## Assessment 01 frontend setup
 
 The Next.js App Router frontend provides a signed-in application shell and role-aware navigation. Protected routes require a valid API-issued access token and server authorization remains authoritative.
 
-1. Start PostgreSQL and apply `infra/migrations/001_initial.sql`, `002_core_api.sql`, and `003_assessment_workflows.sql` in order.
+1. Start PostgreSQL and apply migrations `001_initial.sql`, `002_core_api.sql`, `003_assessment_workflows.sql`, `004_auth_and_integrations.sql`, and `005_jobs_integrations.sql` in order.
 2. Start the API and analytics services.
 3. Start the frontend with `npm run dev --workspace=apps/web`.
 4. Open `http://localhost:3000/login`.
@@ -138,6 +140,8 @@ Apply migrations before startup:
 psql "$DATABASE_URL" -f infra/migrations/001_initial.sql
 psql "$DATABASE_URL" -f infra/migrations/002_core_api.sql
 psql "$DATABASE_URL" -f infra/migrations/003_assessment_workflows.sql
+psql "$DATABASE_URL" -f infra/migrations/004_auth_and_integrations.sql
+psql "$DATABASE_URL" -f infra/migrations/005_jobs_integrations.sql
 psql "$DATABASE_URL" -f infra/seed.sql
 ```
 

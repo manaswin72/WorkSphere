@@ -23,10 +23,10 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const data = await response.json() as { accessToken?: string; error?: { message?: string } };
+      const data = await response.json() as { accessToken?: string; refreshToken?: string; error?: { message?: string } };
       if (!response.ok) throw new Error(data.error?.message || "Unable to sign in");
       if (!data.accessToken) throw new Error("The sign-in response was incomplete");
-      login(data.accessToken);
+      login(data.accessToken, data.refreshToken);
       router.replace("/dashboard");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to sign in");
